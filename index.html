@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#6c5ce7">
+    <title>Crypto Empire Live</title>
+    <style>
+        :root { --primary: #6c5ce7; --up: #2ecc71; --down: #e74c3c; --bg: #0a0a1a; --accent: #f1c40f; }
+        
+        * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            background: var(--bg); 
+            color: white; 
+            margin: 0; 
+            padding: 10px; 
+            padding-top: 70px; 
+        }
+        
+        .glass { 
+            background: rgba(255,255,255,0.07); 
+            backdrop-filter: blur(15px); 
+            border-radius: 15px; 
+            padding: 15px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+            margin-bottom: 15px; 
+        }
+        
+        #timer-bar { 
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000; 
+            text-align: center; background: var(--primary); 
+            padding: 15px; font-weight: bold; font-size: 1.1em; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); 
+        }
+        
+        .grid { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media (min-width: 900px) { .grid { grid-template-columns: 1.2fr 0.8fr; } }
+
+        .price-tag { font-weight: bold; font-size: 1.4em; display: flex; align-items: center; gap: 5px; }
+        .up { color: var(--up); } .down { color: var(--down); }
+        
+        .mini-chart { 
+            display: flex; gap: 3px; height: 35px; align-items: flex-end; 
+            margin: 12px 0; background: rgba(0,0,0,0.4); padding: 5px; border-radius: 8px; 
+        }
+        .chart-bar { flex: 1; border-radius: 2px; min-height: 4px; transition: height 0.3s ease; }
+        
+        button { 
+            cursor: pointer; padding: 12px; border-radius: 10px; border: none; 
+            font-weight: bold; color: white; transition: 0.1s; font-size: 0.9em; 
+        }
+        button:active { transform: scale(0.96); }
+        .buy-btn { background: var(--up); flex: 1; } 
+        .sell-btn { background: var(--down); flex: 1; }
+        .create-btn { background: var(--primary); width: 100%; margin-top: 10px; height: 50px; font-size: 1.1em; }
+        
+        input { 
+            background: rgba(0,0,0,0.6); border: 1px solid #444; 
+            padding: 12px; color: white; border-radius: 8px; font-size: 1em; 
+        }
+        .hidden { display: none; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 12px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        
+        .peak-box { font-size: 0.8em; color: var(--accent); opacity: 0.9; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="auth-section" class="glass" style="max-width: 400px; margin: 40px auto; text-align: center;">
+    <h1 style="color: var(--primary); margin-bottom: 25px;">💎 CRYPTO EMPIRE</h1>
+    <input type="text" id="username" placeholder="Твой Ник" style="width: 90%"><br>
+    <input type="password" id="password" placeholder="Пароль" style="width: 90%; margin-top:15px;"><br><br>
+    <button onclick="login()" style="width: 90%; background: var(--primary); height: 50px;">ВОЙТИ В СИСТЕМУ</button>
+</div>
+
+<div id="game-section" class="hidden">
+    <div id="timer-bar">ОБНОВЛЕНИЕ РЫНКА: <span id="seconds">30</span> СЕК</div>
+
+    <div class="glass" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2 id="user-display" style="margin:0; font-size: 1em; opacity: 0.7;"></h2>
+            <div style="font-size: 1.8em; color: var(--up); font-weight: bold;"><span id="balance">0</span> $</div>
+        </div>
+        <button onclick="location.reload()" style="background: #e74c3c; padding: 10px 15px;">ВЫХОД</button>
+    </div>
+
+    <div class="glass" style="border: 1px solid var(--primary);">
+        <h3 style="margin-top:0">🚀 Создать Валюту (5,000$)</h3>
+        <div style="display: flex; gap: 8px;">
+            <input type="text" id="new-coin-name" placeholder="Название" style="width: 50%">
+            <input type="text" id="new-coin-symbol" placeholder="СИМВОЛ" style="width: 50%">
+        </div>
+        <button class="create-btn" onclick="createNewCoin()">ВЫПУСТИТЬ МОНЕТУ</button>
+    </div>
+
+    <div id="admin-tools" class="glass hidden" style="border: 2px solid var(--accent); background: rgba(241, 196, 15, 0.05);">
+        <h3 style="color: var(--accent); margin-top:0">🛠 Админ-панель Keva39</h3>
+        <button onclick="adjustBalance(1000000)" style="background: var(--accent); color: black; margin-right: 10px;">+1,000,000$</button>
+        <button onclick="forceUpdate()" style="background: #3498db;">ФОРС-ОБНОВЛЕНИЕ</button>
+    </div>
+
+    <div class="grid">
+        <div class="glass">
+            <h3>📈 Живой Рынок</h3>
+            <div id="market-list"></div>
+        </div>
+
+        <div>
+            <div class="glass">
+                <h3>🎒 Твой Портфель</h3>
+                <div id="portfolio-list"></div>
+                <hr style="opacity:0.1; margin: 15px 0;">
+                <div style="font-size: 1.2em">Стоимость крипты: <span id="assets-value">0</span> $</div>
+            </div>
+            
+            <div class="glass">
+                <h3>🏆 Лидеры по наличным</h3>
+                <table id="leaderboard"></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentUser = null;
+    let timeLeft = 30;
+    
+    // База данных
+    let db = JSON.parse(localStorage.getItem('crypto_final_v10')) || {
+        users: {},
+        market: [
+            { id: 'btc', name: 'Bitcoin', symbol: 'BTC', price: 65000, lastPrice: 65000, peak: 65000, history: [] },
+            { id: 'doge', name: 'Dogecoin', symbol: 'DOGE', price: 0.15, lastPrice: 0.15, peak: 0.15, history: [] },
+            { id: 'cat', name: 'Catcoin', symbol: 'CAT', price: 0.01, lastPrice: 0.01, peak: 0.01, history: [] }
+        ]
+    };
+
+    function login() {
+        const nick = document.getElementById('username').value.trim();
+        const pass = document.getElementById('password').value.trim();
+        if(!nick || !pass) return alert("Введите ник и пароль!");
+        
+        if(!db.users[nick]) {
+            db.users[nick] = { password: pass, balance: 10000, wallet: {} };
+        } else if(db.users[nick].password !== pass) {
+            return alert("Неверный пароль!");
+        }
+        
+        currentUser = nick;
+        save();
+        initGame();
+    }
+
+    function initGame() {
+        document.getElementById('auth-section').classList.add('hidden');
+        document.getElementById('game-section').classList.remove('hidden');
+        document.getElementById('user-display').innerText = "Игрок: " + currentUser;
+        
+        if(currentUser === "Keva39") {
+            document.getElementById('admin-tools').classList.remove('hidden');
+        }
+        
+        updateUI();
+        setInterval(() => {
+            timeLeft--;
+            document.getElementById('seconds').innerText = timeLeft;
+            if(timeLeft <= 0) {
+                forceUpdate();
+                timeLeft = 30;
+            }
+        }, 1000);
+    }
+
+    function createNewCoin() {
+        const u = db.users[currentUser];
+        const n = document.getElementById('new-coin-name').value.trim();
+        const s = document.getElementById('new-coin-symbol').value.trim().toUpperCase();
+        
+        if(u.balance < 5000) return alert("Недостаточно средств (нужно 5,000$)");
+        if(!n || !s) return alert("Заполни название и символ!");
+        
+        u.balance -= 5000;
+        db.market.push({
+            id: 'c' + Date.now(),
+            name: n,
+            symbol: s,
+            price: 1.00,
+            lastPrice: 1.00,
+            peak: 1.00,
+            history: ['up']
+        });
+        
+        document.getElementById('new-coin-name').value = '';
+        document.getElementById('new-coin-symbol').value = '';
+        save();
+        updateUI();
+    }
+
+    function forceUpdate() {
+        db.market.forEach(c => {
+            c.lastPrice = c.price;
+            // Колебания курса
+            const change = 1 + (Math.random() * 0.20 - 0.10); 
+            c.price = +(c.price * change).toFixed(c.price < 1 ? 4 : 2);
+            
+            if(c.price > c.peak) c.peak = c.price;
+            
+            c.history.push(c.price >= c.lastPrice ? 'up' : 'down');
+            if(c.history.length > 20) c.history.shift();
+        });
+        save();
+        updateUI();
+    }
+
+    function updateUI() {
+        const user = db.users[currentUser];
+        document.getElementById('balance').innerText = Math.floor(user.balance).toLocaleString();
+        
+        const mList = document.getElementById('market-list');
+        mList.innerHTML = '';
+        
+        db.market.forEach(coin => {
+            const isUp = coin.price >= coin.lastPrice;
+            
+            let chartHtml = '<div class="mini-chart">';
+            coin.history.forEach(state => {
+                const h = Math.floor(Math.random() * 20) + 10;
+                chartHtml += `<div class="chart-bar" style="background:${state === 'up' ? 'var(--up)' : 'var(--down)'}; height:${h}px"></div>`;
+            });
+            chartHtml += '</div>';
+
+            mList.innerHTML += `
+                <div class="glass" style="margin-bottom:12px; background:rgba(0,0,0,0.3)">
+                    <div style="display:flex; justify-content:space-between; align-items:center">
+                        <div><b>${coin.name}</b> <small style="opacity:0.5">${coin.symbol}</small></div>
+                        <div class="price-tag ${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} $${coin.price.toLocaleString()}</div>
+                    </div>
+                    <div class="peak-box">All-Time High (Пик): $${coin.peak.toLocaleString()}</div>
+                    ${chartHtml}
+                    <div style="display:flex; gap:8px;">
+                        <input type="number" id="amt-${coin.id}" value="1" style="width:70px">
+                        <button class="buy-btn" onclick="trade('${coin.id}','buy')">КУПИТЬ</button>
+                        <button class="sell-btn" onclick="trade('${coin.id}','sell')">ПРОДАТЬ</button>
+                    </div>
+                    ${currentUser === 'Keva39' ? `<button onclick="adminPrice('${coin.id}')" style="background:var(--accent);color:black;width:100%;margin-top:8px;padding:5px;font-size:0.8em">ИЗМЕНИТЬ ЦЕНУ</button>` : ''}
+                </div>`;
+        });
+        
+        renderPortfolio();
+        renderLeaderboard();
+    }
+
+    function trade(id, type) {
+        const coin = db.market.find(c => c.id === id);
+        const amt = parseFloat(document.getElementById('amt-'+id).value);
+        if(!amt || amt <= 0) return;
+        
+        const u = db.users[currentUser];
+        const totalCost = coin.price * amt;
+
+        if(type === 'buy') {
+            if(u.balance < totalCost) return alert("Недостаточно наличных!");
+            u.balance -= totalCost;
+            u.wallet[id] = (u.wallet[id] || 0) + amt;
+        } else {
+            if((u.wallet[id] || 0) < amt) return alert("У тебя нет столько монет!");
+            u.balance += totalCost;
+            u.wallet[id] -= amt;
+        }
+        save();
+        updateUI();
+    }
+
+    function renderPortfolio() {
+        const u = db.users[currentUser];
+        const pList = document.getElementById('portfolio-list');
+        pList.innerHTML = '';
+        let totalValue = 0;
+        
+        for(let id in u.wallet) {
+            const c = db.market.find(x => x.id === id);
+            if(u.wallet[id] > 0 && c) {
+                let currentVal = u.wallet[id] * c.price;
+                totalValue += currentVal;
+                pList.innerHTML += `<div style="padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.05)">
+                    <b>${c.symbol}:</b> ${u.wallet[id].toFixed(2)} шт. <span style="float:right">≈ ${Math.floor(currentVal).toLocaleString()} $</span>
+                </div>`;
+            }
+        }
+        document.getElementById('assets-value').innerText = Math.floor(totalValue).toLocaleString();
+    }
+
+    function renderLeaderboard() {
+        const board = document.getElementById('leaderboard');
+        board.innerHTML = '<tr><th>Игрок</th><th style="text-align:right">Наличные</th></tr>';
+        
+        const sorted = Object.keys(db.users)
+            .map(nick => ({ nick, bal: db.users[nick].balance }))
+            .sort((a,b) => b.bal - a.bal);
+            
+        sorted.forEach((u, i) => {
+            board.innerHTML += `<tr>
+                <td style="color:${u.nick === currentUser ? 'var(--primary)' : 'white'}">${i+1}. ${u.nick}</td>
+                <td style="text-align:right"><b>${Math.floor(u.bal).toLocaleString()} $</b></td>
+            </tr>`;
+        });
+    }
+
+    function adminPrice(id) {
+        const p = prompt("Введите новую цену:");
+        if(p && !isNaN(p)) {
+            const c = db.market.find(x => x.id === id);
+            c.lastPrice = c.price;
+            c.price = parseFloat(p);
+            if(c.price > c.peak) c.peak = c.price;
+            save();
+            updateUI();
+        }
+    }
+
+    function adjustBalance(n) {
+        db.users[currentUser].balance += n;
+        save();
+        updateUI();
+    }
+
+    function save() {
+        localStorage.setItem('crypto_final_v10', JSON.stringify(db));
+    }
+</script>
+
+</body>
+</html>
